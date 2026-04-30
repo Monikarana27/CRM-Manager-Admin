@@ -453,6 +453,7 @@ input, select { font-family: var(--font-b); }
     <span class="nav-badge">Manager View</span>
     <div class="nav-spacer"></div>
     <span id="nav-org-name" style="color:var(--text3);font-size:0.83rem;"></span>
+<button class="nav-btn" id="invite-code-btn" onclick="showInviteCode()" style="display:none;background:var(--gold-dim);color:var(--gold);border:1px solid var(--gold);padding:5px 12px;border-radius:var(--r-pill);font-size:0.8rem;font-weight:600;">🔑 Invite Code</button>
     <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">🌙</button>
     <button class="nav-btn" onclick="signOut()">Sign out</button>
   </nav>
@@ -660,9 +661,11 @@ async function boot() {
   // Load org name
   const { data: org } = await sb.from('organisations')
     .select('name').eq('id', profile.org_id).single();
-  if (org) {
+ if (org) {
     orgName = org.name;
     document.getElementById('nav-org-name').textContent = org.name;
+    document.getElementById('invite-code-btn').style.display='block';
+    loadInviteCode(profile.org_id);
   }
 
   await loadData();
@@ -946,7 +949,22 @@ function timeSince(dateStr) {
   if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
   return Math.floor(diff/86400) + 'd ago';
 }
+// ═══ INVITE CODE ══════════════════════════════
+async function loadInviteCode(orgId) {
+  const {data} = await sb.from('invite_codes')
+    .select('code')
+    .eq('org_id', orgId)
+    .eq('active', true)
+    .order('created_at', {ascending: true})
+    .limit(1)
+    .single();
+  if (data) window._inviteCode = data.code;
+}
 
+function showInviteCode() {
+  const code = window._inviteCode || 'Not set';
+  alert(`Your team invite code:\n\n${code}\n\nShare this with your salespersons. They enter it in the LeadTrackr app to join your team.`);
+}
 // ═══ INIT ═════════════════════════════════════════════════
 boot();
 
