@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LeadTrackr · Manager Dashboard</title>
+
+<!-- PWA -->
+<meta name="theme-color" content="#B8963E" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="LT Manager" />
+<meta name="description" content="LeadTrackr Manager Dashboard — view your team's pipeline" />
+<link rel="manifest" href="manifest.json" />
+
+<!-- PWA icons (inline SVG as data URI so no extra files needed) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='32' fill='%23111110'/%3E%3Ctext x='96' y='130' font-size='100' text-anchor='middle' fill='%23B8963E' font-family='serif'%3EL%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+/* ─── CSS Variables ────────────────────────────────── */
+:root {
+  --bg:       #F7F5F2;
+  --bg2:      #EDEAE5;
+  --bg3:      #E2DED8;
+  --surface:  #FFFFFF;
+  --border:   #D8D3CC;
+  --text:     #1A1916;
+  --text2:    #6B6560;
+  --text3:    #9C9590;
+  --gold:     #B8963E;
+  --gold-light: #D4AF62;
+  --gold-dim: rgba(184,150,62,0.12);
+  --red:      #C0392B;
+  --green:    #27AE60;
+  --blue:     #2980B9;
+  --shadow:   0 2px 12px rgba(0,0,0,0.07);
+  --shadow-lg:0 8px 32px rgba(0,0,0,0.10);
+  --r-card:   14px;
+  --r-btn:    8px;
+  --r-pill:   99px;
+  --font-h:   'DM Serif Display', serif;
+  --font-b:   'DM Sans', sans-serif;
+}
+[data-theme="dark"] {
+  --bg:       #111110;
+  --bg2:      #1A1916;
+  --bg3:      #222220;
+  --surface:  #1F1E1C;
+  --border:   #2E2C28;
+  --text:     #F0EDE8;
+  --text2:    #A09890;
+  --text3:    #6B6560;
+  --shadow:   0 2px 12px rgba(0,0,0,0.3);
+  --shadow-lg:0 8px 32px rgba(0,0,0,0.5);
+}
+
+/* ─── Reset & Base ────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; scroll-behavior: smooth; }
+body {
+  font-family: var(--font-b);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background 0.3s, color 0.3s;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button { font-family: var(--font-b); cursor: pointer; border: none; background: none; }
+input, select { font-family: var(--font-b); }
+
+/* ─── Auth Screen ─────────────────────────────────── */
+#auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.auth-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 48px 40px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: var(--shadow-lg);
+}
+.auth-logo {
+  font-family: var(--font-h);
+  font-size: 1.8rem;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.auth-sub { color: var(--text2); font-size: 0.88rem; margin-bottom: 32px; }
+.auth-label { display: block; font-size: 0.82rem; font-weight: 500; color: var(--text2); margin-bottom: 6px; letter-spacing: 0.04em; text-transform: uppercase; }
+.auth-input {
+  width: 100%; padding: 11px 14px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r-btn); color: var(--text);
+  font-size: 0.95rem; outline: none;
+  transition: border-color 0.2s;
+  margin-bottom: 18px;
+}
+.auth-input:focus { border-color: var(--gold); }
+.auth-btn {
+  width: 100%; padding: 12px;
+  background: var(--gold); color: #fff;
+  border-radius: var(--r-btn); font-weight: 600;
+  font-size: 0.95rem; letter-spacing: 0.02em;
+  transition: background 0.2s, transform 0.1s;
+}
+.auth-btn:hover { background: var(--gold-light); }
+.auth-btn:active { transform: scale(0.98); }
+.auth-error { color: var(--red); font-size: 0.85rem; margin-top: 10px; }
+
+/* ─── App Layout ──────────────────────────────────── */
+#app-screen { display: none; }
+
+/* Top Nav */
+.nav {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  display: flex; align-items: center; gap: 16px;
+  height: 60px;
+  box-shadow: var(--shadow);
+}
+.nav-logo { font-family: var(--font-h); font-size: 1.3rem; color: var(--gold); flex: 0 0 auto; }
+.nav-badge {
+  background: var(--gold-dim); color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: var(--r-pill); font-size: 0.72rem; font-weight: 600;
+  padding: 2px 9px; letter-spacing: 0.05em;
+}
+.nav-spacer { flex: 1; }
+.nav-btn {
+  padding: 7px 14px; border-radius: var(--r-btn);
+  font-size: 0.85rem; font-weight: 500; color: var(--text2);
+  transition: background 0.2s, color 0.2s;
+}
+.nav-btn:hover { background: var(--bg2); color: var(--text); }
+.theme-toggle {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem;
+  background: var(--bg2); color: var(--text);
+  transition: background 0.2s;
+}
+.theme-toggle:hover { background: var(--bg3); }
+
+/* Main */
+.main { max-width: 1280px; margin: 0 auto; padding: 28px 24px; }
+
+/* ─── Stats Row ────────────────────────────────────── */
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 28px; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-card); padding: 20px 22px;
+  box-shadow: var(--shadow); transition: box-shadow 0.2s;
+}
+.stat-card:hover { box-shadow: var(--shadow-lg); }
+.stat-label { font-size: 0.78rem; color: var(--text3); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 8px; }
+.stat-value { font-family: var(--font-h); font-size: 2rem; color: var(--text); line-height: 1; }
+.stat-value.gold { color: var(--gold); }
+.stat-value.green { color: var(--green); }
+.stat-value.red { color: var(--red); }
+.stat-sub { font-size: 0.78rem; color: var(--text3); margin-top: 4px; }
+
+/* ─── Filters Bar ──────────────────────────────────── */
+.filters-bar {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-card); padding: 16px 20px;
+  margin-bottom: 22px; box-shadow: var(--shadow);
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+}
+.filter-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; }
+.filter-label { font-size: 0.75rem; color: var(--text3); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.filter-select, .filter-input {
+  padding: 8px 12px; background: var(--bg2);
+  border: 1px solid var(--border); border-radius: var(--r-btn);
+  color: var(--text); font-size: 0.88rem; outline: none;
+  transition: border-color 0.2s;
+}
+.filter-select:focus, .filter-input:focus { border-color: var(--gold); }
+.filter-btn {
+  padding: 8px 18px; background: var(--gold); color: #fff;
+  border-radius: var(--r-btn); font-size: 0.88rem; font-weight: 600;
+  transition: background 0.2s; align-self: flex-end;
+  white-space: nowrap;
+}
+.filter-btn:hover { background: var(--gold-light); }
+.filter-clear {
+  padding: 8px 14px; background: var(--bg2); color: var(--text2);
+  border-radius: var(--r-btn); font-size: 0.85rem;
+  transition: background 0.2s; align-self: flex-end;
+}
+.filter-clear:hover { background: var(--bg3); }
+
+/* ─── Two-Column Layout ─────────────────────────────── */
+.dashboard-body { display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .dashboard-body { grid-template-columns: 1fr; } }
+
+/* ─── Team Panel ─────────────────────────────────────── */
+.panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.panel-header {
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+  font-family: var(--font-h); font-size: 1.05rem; color: var(--text);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.panel-count { font-family: var(--font-b); font-size: 0.8rem; color: var(--text3); font-weight: 500; }
+
+/* Salesperson List */
+.sp-list { padding: 8px; }
+.sp-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 10px; cursor: pointer;
+  transition: background 0.15s;
+  border: 1px solid transparent;
+}
+.sp-item:hover { background: var(--bg2); }
+.sp-item.active { background: var(--gold-dim); border-color: var(--gold); }
+.sp-avatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--gold-dim); border: 1.5px solid var(--gold);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-h); font-size: 1rem; color: var(--gold);
+  flex-shrink: 0;
+}
+.sp-info { flex: 1; min-width: 0; }
+.sp-name { font-size: 0.9rem; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-meta { font-size: 0.76rem; color: var(--text3); margin-top: 2px; }
+.sp-calls {
+  font-family: var(--font-h); font-size: 1.1rem; color: var(--gold);
+  flex-shrink: 0; text-align: right;
+}
+.sp-calls span { display: block; font-family: var(--font-b); font-size: 0.68rem; color: var(--text3); font-weight: 400; }
+
+/* ─── Leads Panel ─────────────────────────────────────── */
+.leads-panel { display: flex; flex-direction: column; gap: 0; }
+
+/* Bucket Tabs */
+.bucket-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+}
+.bucket-tab {
+  padding: 5px 14px; border-radius: var(--r-pill);
+  font-size: 0.8rem; font-weight: 500;
+  background: var(--bg2); color: var(--text2);
+  border: 1px solid var(--border);
+  transition: all 0.15s; cursor: pointer;
+}
+.bucket-tab:hover { background: var(--bg3); color: var(--text); }
+.bucket-tab.active { background: var(--gold); color: #fff; border-color: var(--gold); }
+
+/* Search bar */
+.leads-search-bar {
+  padding: 12px 20px; border-bottom: 1px solid var(--border);
+  display: flex; gap: 10px; align-items: center;
+}
+.leads-search {
+  flex: 1; padding: 8px 12px; background: var(--bg2);
+  border: 1px solid var(--border); border-radius: var(--r-btn);
+  color: var(--text); font-size: 0.88rem; outline: none;
+  transition: border-color 0.2s;
+}
+.leads-search:focus { border-color: var(--gold); }
+.leads-count-badge {
+  font-size: 0.78rem; color: var(--text3); white-space: nowrap;
+}
+
+/* Lead Table */
+.leads-table-wrap { overflow-x: auto; }
+.leads-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.leads-table th {
+  text-align: left; padding: 11px 16px;
+  font-size: 0.73rem; font-weight: 600; color: var(--text3);
+  letter-spacing: 0.05em; text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+  position: sticky; top: 0;
+}
+.leads-table td {
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.leads-table tr:last-child td { border-bottom: none; }
+.leads-table tr { transition: background 0.12s; cursor: pointer; }
+.leads-table tr:hover td { background: var(--bg2); }
+
+.lead-name { font-weight: 500; color: var(--text); }
+.lead-phone { color: var(--text3); font-size: 0.82rem; margin-top: 2px; }
+.lead-project { color: var(--text2); }
+.lead-budget { color: var(--text); font-weight: 500; }
+
+/* Tags */
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag {
+  padding: 2px 8px; border-radius: var(--r-pill);
+  font-size: 0.72rem; font-weight: 500;
+  background: var(--bg3); color: var(--text2);
+}
+.tag.hot { background: rgba(192,57,43,0.12); color: var(--red); }
+.tag.investor { background: rgba(41,128,185,0.12); color: var(--blue); }
+.tag.hot_lead { background: rgba(192,57,43,0.12); color: var(--red); }
+.tag.needs_visit { background: rgba(184,150,62,0.15); color: var(--gold); }
+.tag.family_approval { background: rgba(39,174,96,0.12); color: var(--green); }
+
+/* Bucket badge */
+.bucket-badge {
+  padding: 3px 10px; border-radius: var(--r-pill);
+  font-size: 0.74rem; font-weight: 500;
+  display: inline-block;
+}
+.bucket-Today { background: rgba(184,150,62,0.15); color: var(--gold); }
+.bucket-DNP { background: rgba(192,57,43,0.12); color: var(--red); }
+.bucket-Converted { background: rgba(39,174,96,0.12); color: var(--green); }
+.bucket-Follow { background: rgba(41,128,185,0.12); color: var(--blue); }
+.bucket-default { background: var(--bg3); color: var(--text2); }
+
+/* Empty + loading */
+.table-empty {
+  text-align: center; padding: 60px 20px;
+  color: var(--text3); font-size: 0.9rem;
+}
+.table-empty .icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.4; }
+.loading-dots span {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold); margin: 0 3px;
+  animation: dot-bounce 1.2s infinite;
+}
+.loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+.loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dot-bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-8px)} }
+
+/* ─── Prospect Modal ──────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-card); box-shadow: var(--shadow-lg);
+  width: 100%; max-width: 600px; max-height: 90vh;
+  overflow-y: auto;
+  transform: translateY(20px); transition: transform 0.25s;
+}
+.modal-overlay.open .modal { transform: translateY(0); }
+.modal-header {
+  padding: 22px 24px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  position: sticky; top: 0; background: var(--surface); z-index: 1;
+}
+.modal-title { font-family: var(--font-h); font-size: 1.3rem; color: var(--text); }
+.modal-sub { font-size: 0.82rem; color: var(--text3); margin-top: 3px; }
+.modal-close {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--bg2); color: var(--text2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem; flex-shrink: 0; transition: background 0.2s;
+}
+.modal-close:hover { background: var(--bg3); }
+.modal-body { padding: 22px 24px; }
+
+/* Info grid */
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 22px; }
+@media (max-width: 500px) { .info-grid { grid-template-columns: 1fr; } }
+.info-item {}
+.info-key { font-size: 0.74rem; color: var(--text3); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
+.info-val { font-size: 0.92rem; color: var(--text); font-weight: 500; }
+
+/* Timeline */
+.timeline-section { margin-top: 20px; }
+.timeline-title { font-family: var(--font-h); font-size: 1rem; color: var(--text); margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.timeline-item { display: flex; gap: 12px; margin-bottom: 14px; }
+.timeline-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--gold); border: 2px solid var(--gold-dim);
+  margin-top: 4px; flex-shrink: 0;
+}
+.timeline-content { flex: 1; }
+.timeline-note { font-size: 0.88rem; color: var(--text); }
+.timeline-date { font-size: 0.76rem; color: var(--text3); margin-top: 2px; }
+.timeline-empty { color: var(--text3); font-size: 0.86rem; font-style: italic; }
+
+/* ─── Section heading ─────────────────────────────────── */
+.section-heading {
+  font-family: var(--font-h); font-size: 1.1rem; color: var(--text);
+  margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+}
+
+/* ─── Responsive ─────────────────────────────────────── */
+@media (max-width: 600px) {
+  .main { padding: 16px; }
+  .nav { padding: 0 16px; }
+  .filters-bar { padding: 14px 16px; }
+  .auth-card { padding: 32px 24px; }
+  .nav-logo { font-size: 1.1rem; }
+}
+
+/* ─── Scrollbar ─────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* Anim */
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+.fade-in { animation: fadeIn 0.3s ease both; }
+</style>
+</head>
+<body>
+
+<!-- ═══ AUTH SCREEN ═══ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">LeadTrackr</div>
+    <div class="auth-sub">Manager Dashboard — Sign in to continue</div>
+    <label class="auth-label" for="auth-email">Email</label>
+    <input class="auth-input" id="auth-email" type="email" placeholder="manager@company.com" autocomplete="email" />
+    <label class="auth-label" for="auth-pass">Password</label>
+    <input class="auth-input" id="auth-pass" type="password" placeholder="••••••••" autocomplete="current-password" />
+    <button class="auth-btn" id="auth-btn" onclick="signIn()">Sign In</button>
+    <div class="auth-error" id="auth-error"></div>
+  </div>
+</div>
+
+<!-- ═══ APP SCREEN ═══ -->
+<div id="app-screen">
+
+  <!-- Nav -->
+  <nav class="nav">
+    <div class="nav-logo">LeadTrackr</div>
+    <span class="nav-badge">Manager View</span>
+    <div class="nav-spacer"></div>
+    <span id="nav-org-name" style="color:var(--text3);font-size:0.83rem;"></span>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+    <button class="nav-btn" onclick="signOut()">Sign out</button>
+  </nav>
+
+  <div class="main">
+
+    <!-- Stats -->
+    <div class="stats-row" id="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Team</div>
+        <div class="stat-value gold" id="stat-team">—</div>
+        <div class="stat-sub">salespersons</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Leads</div>
+        <div class="stat-value" id="stat-leads">—</div>
+        <div class="stat-sub">in pipeline</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Calls Today</div>
+        <div class="stat-value gold" id="stat-calls">—</div>
+        <div class="stat-sub">across team</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Converted</div>
+        <div class="stat-value green" id="stat-converted">—</div>
+        <div class="stat-sub">total conversions</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">DNP Rate</div>
+        <div class="stat-value red" id="stat-dnp">—</div>
+        <div class="stat-sub">% of pipeline</div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-bar">
+      <div class="filter-group">
+        <span class="filter-label">Project</span>
+        <input class="filter-input" id="filter-project" type="text" placeholder="e.g. Pyramid Plots" oninput="applyFilters()" />
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Source</span>
+        <input class="filter-input" id="filter-source" type="text" placeholder="e.g. Facebook" oninput="applyFilters()" />
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">Budget</span>
+        <input class="filter-input" id="filter-budget" type="text" placeholder="e.g. 50L" oninput="applyFilters()" />
+      </div>
+      <button class="filter-clear" onclick="clearFilters()">✕ Clear</button>
+    </div>
+
+    <!-- Body -->
+    <div class="dashboard-body">
+
+      <!-- Team Sidebar -->
+      <div class="panel" id="team-panel">
+        <div class="panel-header">
+          Team
+          <span class="panel-count" id="team-count">0 members</span>
+        </div>
+        <div class="sp-list" id="sp-list">
+          <div class="table-empty">
+            <div class="loading-dots"><span></span><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Leads Panel -->
+      <div class="panel leads-panel">
+        <div class="panel-header" id="leads-panel-title">
+          All Leads
+          <span class="panel-count" id="leads-count-header"></span>
+        </div>
+
+        <!-- Bucket tabs -->
+        <div class="bucket-tabs" id="bucket-tabs">
+          <button class="bucket-tab active" data-bucket="All" onclick="selectBucket('All', this)">All</button>
+          <button class="bucket-tab" data-bucket="Today's List" onclick="selectBucket(\"Today's List\", this)">Today's List</button>
+          <button class="bucket-tab" data-bucket="Follow Up" onclick="selectBucket('Follow Up', this)">Follow Up</button>
+          <button class="bucket-tab" data-bucket="Reminder" onclick="selectBucket('Reminder', this)">Reminder</button>
+          <button class="bucket-tab" data-bucket="DNP" onclick="selectBucket('DNP', this)">DNP</button>
+          <button class="bucket-tab" data-bucket="Not Interested" onclick="selectBucket('Not Interested', this)">Not Interested</button>
+          <button class="bucket-tab" data-bucket="Future/Investor" onclick="selectBucket('Future/Investor', this)">Future/Investor</button>
+          <button class="bucket-tab" data-bucket="Cold Pool" onclick="selectBucket('Cold Pool', this)">Cold Pool</button>
+          <button class="bucket-tab" data-bucket="Converted" onclick="selectBucket('Converted', this)">Converted</button>
+        </div>
+
+        <!-- Search within leads -->
+        <div class="leads-search-bar">
+          <input class="leads-search" id="leads-search" type="text" placeholder="Search name or phone…" oninput="renderLeads()" />
+          <span class="leads-count-badge" id="leads-count-badge"></span>
+        </div>
+
+        <!-- Table -->
+        <div class="leads-table-wrap">
+          <table class="leads-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Project</th>
+                <th>Budget</th>
+                <th>Bucket</th>
+                <th>Tags</th>
+                <th>Salesperson</th>
+                <th>Last Activity</th>
+              </tr>
+            </thead>
+            <tbody id="leads-tbody"></tbody>
+          </table>
+          <div id="leads-empty" class="table-empty" style="display:none;">
+            <div class="icon">🔍</div>
+            No leads match the current filters.
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /dashboard-body -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ═══ PROSPECT MODAL ═══ -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modal-name">—</div>
+        <div class="modal-sub" id="modal-phone">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModalBtn()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-grid" id="modal-info-grid"></div>
+      <div class="timeline-section">
+        <div class="timeline-title">Activity Timeline</div>
+        <div id="modal-timeline"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══ CONFIG ═══════════════════════════════════════════════
+const SUPABASE_URL = 'https://pvvzhvopnyiczdkjiiep.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2dnpodm9wbnlpY3pka2ppaWVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY5MTAzMjAsImV4cCI6MjA5MjQ4NjMyMH0.6AABJrOXYqBSvMbvAohitsEy0SAa8k2fcAjkRyAI1I0';
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ═══ STATE ════════════════════════════════════════════════
+let allProspects = [];       // raw from DB
+let allProfiles  = {};       // { user_id: { full_name, ... } }
+let selectedSP   = null;     // user_id or null = all
+let selectedBucket = 'All';
+let currentUser  = null;
+let orgName      = '';
+
+// ═══ AUTH ═════════════════════════════════════════════════
+async function signIn() {
+  const email = document.getElementById('auth-email').value.trim();
+  const pass  = document.getElementById('auth-pass').value;
+  const errEl = document.getElementById('auth-error');
+  const btn   = document.getElementById('auth-btn');
+  errEl.textContent = '';
+  btn.textContent = 'Signing in…';
+  btn.disabled = true;
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if (error) {
+    errEl.textContent = error.message;
+    btn.textContent = 'Sign In'; btn.disabled = false;
+    return;
+  }
+  currentUser = data.user;
+  await boot();
+}
+
+async function signOut() {
+  await sb.auth.signOut();
+  location.reload();
+}
+
+// ═══ BOOT ═════════════════════════════════════════════════
+async function boot() {
+  // Check session
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { showAuth(); return; }
+  currentUser = session.user;
+
+  // Check role
+  const { data: profile } = await sb.from('user_profiles')
+    .select('role, org_id, full_name')
+    .eq('id', currentUser.id)
+    .single();
+
+  if (!profile || !['manager','admin'].includes(profile.role)) {
+    document.getElementById('auth-error').textContent =
+      'Access denied. Only managers can view this dashboard.';
+    await sb.auth.signOut();
+    showAuth(); return;
+  }
+
+  showApp();
+
+  // Load org name
+  const { data: org } = await sb.from('organisations')
+    .select('name').eq('id', profile.org_id).single();
+  if (org) {
+    orgName = org.name;
+    document.getElementById('nav-org-name').textContent = org.name;
+  }
+
+  await loadData();
+}
+
+// ═══ DATA ═════════════════════════════════════════════════
+async function loadData() {
+  // Load team profiles
+  const { data: profiles } = await sb.from('user_profiles')
+    .select('id, full_name, role');
+  if (profiles) {
+    profiles.forEach(p => { allProfiles[p.id] = p; });
+  }
+
+  // Load all prospects in org
+  const { data: prospects, error } = await sb.from('prospects')
+    .select('id, user_id, data, updated_at')
+    .order('updated_at', { ascending: false });
+
+  if (error) { console.error(error); return; }
+  allProspects = (prospects || []).map(p => ({ ...p.data, _id: p.id, _user_id: p.user_id, _updated_at: p.updated_at }));
+
+  renderStats();
+  renderTeam();
+  renderLeads();
+}
+
+// ═══ STATS ════════════════════════════════════════════════
+function renderStats() {
+  const salespersons = [...new Set(allProspects.map(p => p._user_id))];
+  const converted = allProspects.filter(p => (p.bucket||p.status||'') === 'Converted');
+  const dnp = allProspects.filter(p => (p.bucket||p.status||'') === 'DNP');
+  const todayKey = new Date().toISOString().slice(0,10);
+
+  // Calls today: sum timeline entries from today
+  let callsToday = 0;
+  allProspects.forEach(p => {
+    const tl = p.timeline || [];
+    tl.forEach(e => { if (e.date && e.date.startsWith(todayKey)) callsToday++; });
+  });
+
+  document.getElementById('stat-team').textContent = salespersons.length;
+  document.getElementById('stat-leads').textContent = allProspects.length;
+  document.getElementById('stat-calls').textContent = callsToday;
+  document.getElementById('stat-converted').textContent = converted.length;
+  const dnpRate = allProspects.length ? Math.round(dnp.length / allProspects.length * 100) : 0;
+  document.getElementById('stat-dnp').textContent = dnpRate + '%';
+}
+
+// ═══ TEAM ═════════════════════════════════════════════════
+function renderTeam() {
+  const spIds = [...new Set(allProspects.map(p => p._user_id))];
+  document.getElementById('team-count').textContent = spIds.length + ' members';
+
+  const todayKey = new Date().toISOString().slice(0,10);
+  const list = document.getElementById('sp-list');
+  list.innerHTML = '';
+
+  // "All" option
+  const allItem = makeSpItem(null, 'All Salespersons', '', allProspects.length, '');
+  list.appendChild(allItem);
+
+  spIds.forEach(uid => {
+    const profile = allProfiles[uid];
+    const name = profile?.full_name || uid.slice(0,8) + '…';
+    const myProspects = allProspects.filter(p => p._user_id === uid);
+    let callsToday = 0;
+    myProspects.forEach(p => {
+      (p.timeline||[]).forEach(e => { if (e.date?.startsWith(todayKey)) callsToday++; });
+    });
+    const lastActive = myProspects[0]?._updated_at;
+    const lastStr = lastActive ? timeSince(lastActive) : 'never';
+    const item = makeSpItem(uid, name, lastStr, callsToday, myProspects.length);
+    list.appendChild(item);
+  });
+}
+
+function makeSpItem(uid, name, lastStr, callsToday, total) {
+  const div = document.createElement('div');
+  div.className = 'sp-item' + (uid === selectedSP ? ' active' : '');
+  const initials = name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase() || '?';
+  div.innerHTML = `
+    <div class="sp-avatar">${initials}</div>
+    <div class="sp-info">
+      <div class="sp-name">${esc(name)}</div>
+      <div class="sp-meta">${uid ? total + ' leads · ' + lastStr : total + ' total leads'}</div>
+    </div>
+    <div class="sp-calls">${callsToday}<span>calls today</span></div>
+  `;
+  div.onclick = () => selectSalesperson(uid, div);
+  return div;
+}
+
+function selectSalesperson(uid, el) {
+  selectedSP = uid;
+  document.querySelectorAll('.sp-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+
+  const name = uid ? (allProfiles[uid]?.full_name || 'Unknown') : 'All Salespersons';
+  document.getElementById('leads-panel-title').firstChild.textContent = name;
+  renderLeads();
+}
+
+// ═══ BUCKET TABS ══════════════════════════════════════════
+function selectBucket(bucket, el) {
+  selectedBucket = bucket;
+  document.querySelectorAll('.bucket-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderLeads();
+}
+
+// ═══ LEADS ════════════════════════════════════════════════
+function applyFilters() { renderLeads(); }
+
+function clearFilters() {
+  document.getElementById('filter-project').value = '';
+  document.getElementById('filter-source').value = '';
+  document.getElementById('filter-budget').value = '';
+  document.getElementById('leads-search').value = '';
+  renderLeads();
+}
+
+function renderLeads() {
+  let leads = allProspects;
+
+  // SP filter
+  if (selectedSP) leads = leads.filter(p => p._user_id === selectedSP);
+
+  // Bucket filter
+  if (selectedBucket !== 'All') leads = leads.filter(p => (p.bucket||p.status||'') === selectedBucket);
+
+  // Text filters
+  const proj   = document.getElementById('filter-project').value.trim().toLowerCase();
+  const source = document.getElementById('filter-source').value.trim().toLowerCase();
+  const budget = document.getElementById('filter-budget').value.trim().toLowerCase();
+  const search = document.getElementById('leads-search').value.trim().toLowerCase();
+
+  if (proj)   leads = leads.filter(p => (p.project||'').toLowerCase().includes(proj));
+  if (source) leads = leads.filter(p => (p.source||'').toLowerCase().includes(source));
+  if (budget) leads = leads.filter(p => (p.budget||'').toLowerCase().includes(budget));
+  if (search) leads = leads.filter(p =>
+    (p.name||'').toLowerCase().includes(search) ||
+    (p.phone||'').toLowerCase().includes(search)
+  );
+
+  document.getElementById('leads-count-badge').textContent = leads.length + ' leads';
+  document.getElementById('leads-count-header').textContent = leads.length + ' leads';
+
+  const tbody = document.getElementById('leads-tbody');
+  const empty = document.getElementById('leads-empty');
+  tbody.innerHTML = '';
+
+  if (!leads.length) {
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  leads.forEach(p => {
+    const tr = document.createElement('tr');
+    const bucket = p.bucket || p.status || 'Unknown';
+    const bucketClass = getBucketClass(bucket);
+    const tags = (p.tags||[]).map(t => `<span class="tag ${t}">${esc(t.replace(/_/g,' '))}</span>`).join('');
+    const spName = allProfiles[p._user_id]?.full_name || 'Unknown';
+    const tl = p.timeline || [];
+    const lastNote = tl.length ? tl[tl.length-1] : null;
+    const lastStr = lastNote?.date ? timeSince(lastNote.date) : timeSince(p._updated_at);
+
+    tr.innerHTML = `
+      <td>
+        <div class="lead-name">${esc(p.name||'—')}</div>
+        <div class="lead-phone">${esc(p.phone||'')}</div>
+      </td>
+      <td class="lead-project">${esc(p.project||'—')}</td>
+      <td class="lead-budget">${esc(p.budget||'—')}</td>
+      <td><span class="bucket-badge ${bucketClass}">${esc(bucket)}</span></td>
+      <td><div class="tags">${tags||'—'}</div></td>
+      <td style="color:var(--text2)">${esc(spName)}</td>
+      <td style="color:var(--text3);font-size:0.8rem">${lastStr}</td>
+    `;
+    tr.onclick = () => openModal(p);
+    tbody.appendChild(tr);
+  });
+}
+
+function getBucketClass(bucket) {
+  if (bucket === 'Converted') return 'bucket-Converted';
+  if (bucket === 'DNP') return 'bucket-DNP';
+  if (bucket?.startsWith("Today")) return 'bucket-Today';
+  if (bucket === 'Follow Up') return 'bucket-Follow';
+  return 'bucket-default';
+}
+
+// ═══ MODAL ════════════════════════════════════════════════
+function openModal(p) {
+  document.getElementById('modal-name').textContent = p.name || '—';
+  document.getElementById('modal-phone').textContent = p.phone || '';
+
+  const spName = allProfiles[p._user_id]?.full_name || 'Unknown';
+  const fields = [
+    ['Project', p.project],
+    ['Budget', p.budget],
+    ['Source', p.source],
+    ['Bucket', p.bucket || p.status],
+    ['Timeline', (p.timeline||[]).length + ' entries'],
+    ['Salesperson', spName],
+    ['Reminder', p.reminderDT ? new Date(p.reminderDT).toLocaleString() : '—'],
+    ['Reminder Note', p.reminderNote],
+    ['Tags', (p.tags||[]).join(', ') || '—'],
+    ['Last Updated', new Date(p._updated_at).toLocaleString()],
+  ];
+
+  document.getElementById('modal-info-grid').innerHTML = fields.map(([k,v]) => `
+    <div class="info-item">
+      <div class="info-key">${esc(k)}</div>
+      <div class="info-val">${esc(v||'—')}</div>
+    </div>
+  `).join('');
+
+  const tl = (p.timeline || []).slice().reverse();
+  const tlEl = document.getElementById('modal-timeline');
+  if (!tl.length) {
+    tlEl.innerHTML = '<div class="timeline-empty">No activity recorded yet.</div>';
+  } else {
+    tlEl.innerHTML = tl.map(e => `
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <div class="timeline-note">${esc(e.note || e.text || e.action || JSON.stringify(e))}</div>
+          <div class="timeline-date">${e.date ? new Date(e.date).toLocaleString() : ''}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModalBtn();
+}
+function closeModalBtn() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModalBtn(); });
+
+// ═══ THEME ════════════════════════════════════════════════
+let isDark = localStorage.getItem('mgr-theme') === 'dark';
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  document.querySelector('.theme-toggle').textContent = isDark ? '☀️' : '🌙';
+}
+function toggleTheme() {
+  isDark = !isDark;
+  localStorage.setItem('mgr-theme', isDark ? 'dark' : 'light');
+  applyTheme();
+}
+applyTheme();
+
+// ═══ UTILS ════════════════════════════════════════════════
+function showAuth() {
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('app-screen').style.display = 'none';
+}
+function showApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+}
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function timeSince(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  const diff = Math.floor((Date.now() - d) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+  return Math.floor(diff/86400) + 'd ago';
+}
+
+// ═══ INIT ═════════════════════════════════════════════════
+boot();
+
+// ═══ PWA — Service Worker ══════════════════════════════════
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ═══ PWA — Install Banner ══════════════════════════════════
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+function installApp() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(() => {
+    deferredInstallPrompt = null;
+    document.getElementById('install-banner').style.display = 'none';
+  });
+}
+function dismissInstall() {
+  document.getElementById('install-banner').style.display = 'none';
+}
+</script>
+
+<!-- PWA Install Banner -->
+<div id="install-banner" style="
+  display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+  background:var(--surface); border:1px solid var(--gold); border-radius:14px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.18); padding:14px 20px;
+  align-items:center; gap:14px; z-index:9999;
+  font-family:var(--font-b); max-width:360px; width:calc(100% - 40px);
+">
+  <span style="font-size:1.6rem;">📲</span>
+  <div style="flex:1;">
+    <div style="font-weight:600;color:var(--text);font-size:0.9rem;">Add to Home Screen</div>
+    <div style="color:var(--text3);font-size:0.78rem;margin-top:2px;">Install LeadTrackr Manager as an app</div>
+  </div>
+  <button onclick="installApp()" style="
+    padding:8px 14px; background:var(--gold); color:#fff;
+    border:none; border-radius:8px; font-size:0.82rem; font-weight:600;
+    cursor:pointer; font-family:var(--font-b);
+  ">Install</button>
+  <button onclick="dismissInstall()" style="
+    padding:6px; background:none; border:none; color:var(--text3);
+    cursor:pointer; font-size:1rem; line-height:1;
+  ">✕</button>
+</div>
+
+</body>
+</html>
